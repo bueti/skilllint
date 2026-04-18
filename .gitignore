@@ -1,0 +1,4 @@
+/skilllint
+/dist/
+coverage.out
+*.prof
