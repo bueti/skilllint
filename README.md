@@ -93,6 +93,25 @@ Supported severities: `error`, `warning`, `off`.
 
 Generate a starter with `skilllint config init`.
 
+## Autofix
+
+Run with `--fix` to apply mechanical repairs in place:
+
+```sh
+skilllint lint --fix .claude/skills/         # rewrite files
+skilllint lint --fix --check .claude/skills/ # preview only; no writes
+```
+
+Three rules ship with fixers at v0.3:
+
+| Rule | What `--fix` does |
+| --- | --- |
+| `name-format` | Slugifies the name: lowercase, disallowed chars → `-`, edge and consecutive hyphens trimmed. |
+| `trigger-double-prefix` | Strips the redundant `Use when the user asks to ` prefix left behind by some generators; collapses the related `..` double period. |
+| `heading-level-jumps` | Renumbers the first jumped heading per iteration (H3 after H1 → H2). The fix loop handles cascading jumps across iterations. |
+
+Rules that need author judgment (`description-too-short`, `name-matches-dir`, etc.) stay report-only — autofix never invents text.
+
 ## Inline disables
 
 When a single skill legitimately breaks a rule, embed a directive in the body:

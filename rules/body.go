@@ -68,14 +68,24 @@ var headingRe = regexp.MustCompile(`^(#{1,6})\s`)
 var headingLevelJumps = skilllint.Rule{
 	ID:          "heading-level-jumps",
 	Title:       "heading levels should not skip (e.g. H1 → H3)",
-	Description: "Skipped heading levels hurt agent comprehension and break document outlines. Go one level at a time.",
+	Description: "Skipped heading levels hurt agent comprehension and break document outlines. Go one level at a time.\n\nAutofixable: --fix renumbers the first jumped heading to one level below the previous heading. Cascading jumps resolve across iterations of the fix loop.",
 	Default:     skilllint.SeverityWarning,
 	Check: func(ctx *skilllint.Context) []skilllint.Issue {
 		var issues []skilllint.Issue
+		bodyOffset := bodyByteOffset(ctx.Skill.Raw, ctx.Skill.Body)
+
 		lastLevel := 0
 		inFence := false
-		for i, line := range strings.Split(ctx.Skill.Body, "\n") {
-			// Don't count headings inside fenced code blocks.
+		lineStart := 0
+		firstFixEmitted := false
+
+		lines := strings.Split(ctx.Skill.Body, "\n")
+		for i, line := range lines {
+			// Advance lineStart past any previous lines (and their \n).
+			if i > 0 {
+				lineStart += len(lines[i-1]) + 1
+			}
+
 			if strings.HasPrefix(strings.TrimSpace(line), "```") {
 				inFence = !inFence
 				continue
@@ -89,11 +99,26 @@ var headingLevelJumps = skilllint.Rule{
 			}
 			level := len(m[1])
 			if lastLevel > 0 && level > lastLevel+1 {
-				issues = append(issues, skilllint.Issue{
+				iss := skilllint.Issue{
 					Field:   "body",
 					Line:    ctx.Skill.BodyStartLine + i,
 					Message: fmt.Sprintf("heading level jumped from H%d to H%d", lastLevel, level),
-				})
+				}
+				// Emit a Fix for only the first jump per iteration. The
+				// fix changes this heading's level, which redefines
+				// "previous" for the next heading in the outline —
+				// fixing all jumps in one pass would produce a wrong
+				// cascade. The fix loop handles subsequent jumps.
+				if !firstFixEmitted && bodyOffset >= 0 {
+					newHashes := strings.Repeat("#", lastLevel+1)
+					iss.Fix = []skilllint.Edit{{
+						StartByte:   bodyOffset + lineStart,
+						EndByte:     bodyOffset + lineStart + level,
+						Replacement: newHashes,
+					}}
+					firstFixEmitted = true
+				}
+				issues = append(issues, iss)
 			}
 			lastLevel = level
 		}

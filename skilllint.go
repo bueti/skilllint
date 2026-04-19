@@ -90,6 +90,22 @@ type Issue struct {
 	Column   int      // 1-based, 0 if unknown
 	Field    string   // frontmatter field or "body" for body-scoped findings
 	Message  string   // human-readable detail
+
+	// Fix is an optional mechanical repair for this issue. Offsets reference
+	// the original file bytes that were parsed into ctx.Skill.Raw. When
+	// empty, the issue is report-only; the --fix CLI flag skips it and the
+	// user has to resolve it by hand.
+	Fix []Edit
+}
+
+// Edit is a single byte-range replacement against the original file bytes.
+// Edits are applied in reverse StartByte order so earlier offsets stay
+// valid. An empty Replacement deletes the range; StartByte == EndByte
+// inserts without removing.
+type Edit struct {
+	StartByte   int
+	EndByte     int
+	Replacement string
 }
 
 // Rule is a single named check. Rules are registered at package init time

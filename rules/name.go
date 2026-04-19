@@ -54,20 +54,28 @@ var nameLength = skilllint.Rule{
 var nameFormat = skilllint.Rule{
 	ID:          "name-format",
 	Title:       "name must match the spec regex",
-	Description: "Spec requires names to be lowercase a-z/0-9 joined by single hyphens, with no leading, trailing, or consecutive hyphens. Invalid names break agent loaders.",
+	Description: "Spec requires names to be lowercase a-z/0-9 joined by single hyphens, with no leading, trailing, or consecutive hyphens. Invalid names break agent loaders.\n\nAutofixable: --fix rewrites the name to its slugified form (uppercase → lowercase, disallowed characters collapsed to hyphens, consecutive and edge hyphens trimmed).",
 	Default:     skilllint.SeverityError,
 	Check: func(ctx *skilllint.Context) []skilllint.Issue {
 		name := ctx.Skill.Frontmatter.Name
 		if name == "" {
 			return nil // covered by name-empty
 		}
-		if !SpecNamePattern.MatchString(name) {
-			return []skilllint.Issue{{
-				Field:   "name",
-				Message: fmt.Sprintf("name %q does not match the spec regex (lowercase a-z/0-9, hyphens, no leading/trailing/consecutive hyphens)", name),
-			}}
+		if SpecNamePattern.MatchString(name) {
+			return nil
 		}
-		return nil
+		slug := slugify(name)
+		msg := fmt.Sprintf("name %q does not match the spec regex (lowercase a-z/0-9, hyphens, no leading/trailing/consecutive hyphens)", name)
+		if slug != "" && slug != name {
+			msg = fmt.Sprintf("%s — suggested fix: %q", msg, slug)
+		}
+		iss := skilllint.Issue{Field: "name", Message: msg}
+		if slug != "" && slug != name {
+			if edit, ok := replaceFrontmatterValue(ctx.Skill.Raw, "name", slug); ok {
+				iss.Fix = []skilllint.Edit{edit}
+			}
+		}
+		return []skilllint.Issue{iss}
 	},
 }
 
