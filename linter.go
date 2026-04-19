@@ -106,8 +106,13 @@ func (l *Linter) LintDir(dir string) ([]Issue, error) {
 }
 
 func (l *Linter) run(s *parse.Skill) []Issue {
+	inlineDisabled := parseInlineDisables(s.Body)
+
 	var out []Issue
 	for _, rule := range l.rules {
+		if inlineDisabled[rule.ID] {
+			continue
+		}
 		sev, opts := l.config.resolveRule(rule, s.Path)
 		if sev == SeverityOff {
 			continue

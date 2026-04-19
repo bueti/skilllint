@@ -13,14 +13,18 @@ var (
 
 // Register adds a rule to the global registry. Intended for use in
 // package-level init() functions — for example, the built-in rules are
-// registered by importing github.com/bueti/skilllint/rules. Duplicate IDs
-// panic because they indicate a programming error.
+// registered by importing github.com/bueti/skilllint/rules. Panics on a
+// duplicate ID, an empty ID, a nil Check, or a Default of SeverityUnset;
+// all four indicate programming errors that should be caught at boot.
 func Register(r Rule) {
 	if r.ID == "" {
 		panic("skilllint: rule has empty ID")
 	}
 	if r.Check == nil {
 		panic(fmt.Sprintf("skilllint: rule %q has nil Check", r.ID))
+	}
+	if r.Default == SeverityUnset {
+		panic(fmt.Sprintf("skilllint: rule %q has SeverityUnset Default — rules must explicitly declare a default severity", r.ID))
 	}
 	registryMu.Lock()
 	defer registryMu.Unlock()
