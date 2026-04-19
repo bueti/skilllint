@@ -53,6 +53,8 @@ func newLintCmd() *cobra.Command {
 		format     string
 		strict     bool
 		configPath string
+		fix        bool
+		fixCheck   bool
 	)
 	cmd := &cobra.Command{
 		Use:   "lint [PATH...]",
@@ -75,6 +77,10 @@ func newLintCmd() *cobra.Command {
 				return err
 			}
 			linter := skilllint.New(skilllint.WithConfig(cfg))
+
+			if fix {
+				return runFix(cmd, linter, args, fixCheck, skilllint.Format(format), strict)
+			}
 
 			var all []skilllint.Issue
 			for _, arg := range args {
@@ -113,8 +119,77 @@ func newLintCmd() *cobra.Command {
 	}
 	cmd.Flags().StringVarP(&format, "format", "f", "text", "output format: text, json, github-actions")
 	cmd.Flags().BoolVar(&strict, "strict", false, "treat warnings as errors (exit non-zero on any finding)")
+	cmd.Flags().BoolVar(&fix, "fix", false, "apply available fixes to files in place")
+	cmd.Flags().BoolVar(&fixCheck, "check", false, "with --fix, preview changes without writing them")
 	cmd.Flags().StringVar(&configPath, "config", "", "path to .skilllint.yaml (default: search upward from CWD)")
 	return cmd
+}
+
+// runFix handles the --fix branch of the lint command. It collects every
+// FixResult, prints a one-line-per-touched-file summary, then emits the
+// remaining issues through the normal formatter so CI pipelines still see
+// what couldn't be auto-repaired.
+func runFix(cmd *cobra.Command, linter *skilllint.Linter, args []string, dryRun bool, format skilllint.Format, strict bool) error {
+	opts := skilllint.FixOptions{DryRun: dryRun}
+	var results []skilllint.FixResult
+	for _, arg := range args {
+		info, err := os.Stat(arg)
+		if err != nil {
+			return fmt.Errorf("lint --fix: %w", err)
+		}
+		if info.IsDir() {
+			r, err := linter.FixDir(arg, opts)
+			if err != nil {
+				return err
+			}
+			results = append(results, r...)
+		} else {
+			r, err := linter.FixFile(arg, opts)
+			if err != nil {
+				return err
+			}
+			if r.Fixes > 0 || len(r.Remaining) > 0 {
+				results = append(results, r)
+			}
+		}
+	}
+
+	totalFixes := 0
+	var remaining []skilllint.Issue
+	for _, r := range results {
+		if r.Fixes > 0 {
+			verb := "fixed"
+			if dryRun {
+				verb = "would fix"
+			}
+			cmd.Printf("%s %s (%d fix%s)\n", verb, r.Source, r.Fixes, plural(r.Fixes))
+			totalFixes += r.Fixes
+		}
+		remaining = append(remaining, r.Remaining...)
+	}
+	if totalFixes == 0 && len(remaining) == 0 {
+		cmd.Println("no issues")
+	} else if len(remaining) > 0 {
+		cmd.Println()
+		if err := skilllint.Write(cmd.OutOrStdout(), remaining, format); err != nil {
+			return err
+		}
+	}
+
+	if skilllint.HasErrors(remaining) {
+		return errLintFailed
+	}
+	if strict && skilllint.HasWarnings(remaining) {
+		return errLintFailed
+	}
+	return nil
+}
+
+func plural(n int) string {
+	if n == 1 {
+		return ""
+	}
+	return "es"
 }
 
 func newRulesCmd() *cobra.Command {

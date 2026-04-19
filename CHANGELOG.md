@@ -4,6 +4,23 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.3.0] — 2026-04-19
+
+### Added
+
+- **Fix API.** `Issue.Fix []Edit` carries optional mechanical repairs attached to the issue that prompted them. Rules opt in per-finding — a rule can emit one fixable issue alongside other report-only issues. `Edit` is a byte-range replacement against the original file bytes (`ctx.Skill.Raw`), the same shape ruff and LSP use.
+- **`ApplyFixes(data, edits)`** validates offsets, rejects overlaps, sorts by `StartByte` descending, and returns the rewritten bytes. Public so third-party tools can apply edits produced by programmatic lint runs.
+- **`Linter.FixFile` and `Linter.FixDir`** iterate lint → apply → re-parse until no progress is made or a 5-iteration cap is hit. Returns a `FixResult` per touched file with counts and remaining issues.
+- **`skilllint lint --fix`** applies available fixes to files in place. Pair with `--check` to preview edits without writing.
+- **Three rule fixers**:
+  - `name-format` slugifies the offending `name`: lowercase, collapse disallowed chars to `-`, trim edges and consecutive hyphens.
+  - `trigger-double-prefix` strips the redundant `Use when the user asks to ` that a generator appended twice, plus collapses the related `..` double-period artefact.
+  - `heading-level-jumps` renumbers only the first jumped heading per iteration (`H3` after `H1` → `H2`). Cascading jumps resolve across the fix loop.
+
+### Notes
+
+Rules without mechanical fixes (`name-matches-dir`, `description-too-short`, `description-vague`, all body-size rules, `script-exists`, `orphaned-file`) stay report-only — the choice of what to change is an author decision.
+
 ## [0.2.0] — 2026-04-19
 
 ### Changed (breaking, library only)
@@ -35,6 +52,7 @@ All notable changes to this project are documented in this file. The format is b
 - CLI: `skilllint lint [PATH...]`, `skilllint rules [show RULE]`, `skilllint config init`, `--strict` / `--format` / `--config` flags. Distinct exit codes for lint findings (1) and usage errors (2).
 - MIT license.
 
-[Unreleased]: https://github.com/bueti/skilllint/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/bueti/skilllint/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/bueti/skilllint/releases/tag/v0.3.0
 [0.2.0]: https://github.com/bueti/skilllint/releases/tag/v0.2.0
 [0.1.0]: https://github.com/bueti/skilllint/releases/tag/v0.1.0
