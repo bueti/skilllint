@@ -93,6 +93,16 @@ Supported severities: `error`, `warning`, `off`.
 
 Generate a starter with `skilllint config init`.
 
+## Inline disables
+
+When a single skill legitimately breaks a rule, embed a directive in the body:
+
+```markdown
+<!-- skilllint:disable trigger-missing,description-vague -->
+```
+
+Commas and whitespace both separate rule IDs, and the directive is case-insensitive. Scope is the whole file — one comment anywhere in the body disables those rules for that SKILL.md. For wider scoping (directories, globs) use the config file's `suppress` block instead.
+
 ## Use as a library
 
 ```go

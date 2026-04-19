@@ -28,19 +28,27 @@ import (
 // Severity classifies a finding. Rules declare a default severity, and the
 // user's config can raise or lower it, or disable the rule entirely with
 // SeverityOff.
+//
+// The zero value is SeverityUnset, not SeverityOff. This is deliberate:
+// a rule that forgets to set Rule.Default would otherwise be silently
+// disabled. Register panics on SeverityUnset and ParseSeverity returns it
+// on unknown input so callers that ignore the error fail loud, not silent.
 type Severity int
 
 const (
+	// SeverityUnset is the zero value. It is an error for a rule or a
+	// resolved config entry to carry this value; downstream code should
+	// treat it as a programming mistake.
+	SeverityUnset Severity = iota
 	// SeverityOff disables a rule. Issues from a disabled rule are never emitted.
-	SeverityOff Severity = iota
+	SeverityOff
 	// SeverityWarning is a soft finding that doesn't fail the lint run.
 	SeverityWarning
 	// SeverityError is a hard finding that fails the lint run (exit code 1).
 	SeverityError
 )
 
-// String returns a lowercase label suitable for text output ("error",
-// "warning", "off").
+// String returns a lowercase label suitable for text output.
 func (s Severity) String() string {
 	switch s {
 	case SeverityError:
@@ -49,13 +57,17 @@ func (s Severity) String() string {
 		return "warning"
 	case SeverityOff:
 		return "off"
+	case SeverityUnset:
+		return "unset"
 	default:
 		return "unknown"
 	}
 }
 
 // ParseSeverity parses a severity label from config. Accepts "error",
-// "warning", "warn", "off", "disabled".
+// "warning", "warn", "off", "disabled". On unknown input it returns
+// SeverityUnset (not SeverityOff) to fail closed on config typos — a
+// caller that ignores the error still won't silently disable a rule.
 func ParseSeverity(s string) (Severity, error) {
 	switch s {
 	case "error":
@@ -65,7 +77,7 @@ func ParseSeverity(s string) (Severity, error) {
 	case "off", "disabled":
 		return SeverityOff, nil
 	default:
-		return SeverityOff, fmt.Errorf("unknown severity %q (expected error|warning|off)", s)
+		return SeverityUnset, fmt.Errorf("unknown severity %q (expected error|warning|off)", s)
 	}
 }
 
